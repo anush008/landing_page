@@ -38,7 +38,7 @@ SciFact has been public since 2020, so Astra has almost certainly read it. Asked
 
 To rule that out, we built a new set from biomedical papers published in November and December 2026. Each query is a sentence that cites one earlier paper, and the answer is that paper's abstract, which is also how SciFact was built.
 
-On the new data, Astra's code beat BM25, the standard keyword baseline, by 0.06. That's the same margin it had on SciFact, so memory doesn't explain its score.
+On the new data, Astra's code beat BM25, the standard keyword baseline, by 0.06, the same margin it had on SciFact. Memory doesn't explain its score.
 
 ## Against Current Embedding Models
 
