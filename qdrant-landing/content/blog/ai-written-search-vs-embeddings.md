@@ -20,48 +20,44 @@ tags:
 
 Jack Morris [posted](https://x.com/jxmnop/status/2129696948122943677) a result with a [gist](https://gist.github.com/jxmorris12/e46b73b75415f98a3e25c435a5d6f8d8). He pointed OpenAI's GPT-6.2 Astra at a retrieval benchmark called SciFact and had it write the retriever by hand. The result is plain Python that ranks with no neural network inside. In his words, it "outperformed prior state-of-the-art embedding models".
 
-Embedding models cost money to run, and a keyword retriever is cheap and easy to debug, so a lot of teams would like that to be true. We reran it, then tested it on data Astra couldn't have seen and against the embedding models people use today.
+A lot of teams would like that to be true, since a keyword retriever is cheap and easy to debug and embedding models cost money to run. So we reran it, and then we tried Astra's code on data it couldn't have seen and against the embedding models people use today.
 
 ## Reproducing the Gist's Result
 
-SciFact asks a system to find the paper abstract that supports or refutes a scientific claim, and scores run from 0 to 1. The gist reported 0.756 for Astra's code, against 0.728 for CDE, an embedding model from October 2024.
+In SciFact each query is a scientific claim, and the system has to find the paper abstract that supports or refutes it (scores go from 0 to 1). The gist had Astra's code at 0.756 and CDE, an embedding model from October 2024, at 0.728.
 
-We gave Astra the same setup: the corpus, 809 labeled training claims, and a scorer it could run on them. It couldn't use neural models or the network, or hard-code answers for particular queries.
+Astra got what the gist gave it: the corpus, 809 labeled training claims, and a scorer to run on them. It couldn't use neural models or the network, and it couldn't hard-code answers for particular queries.
 
-In the gist, the agent could check its score on the test set while it worked, which makes it easy to overfit without noticing, so we ran it both ways. With test feedback, Astra hit 0.758, right on the gist's number. With the test set hidden until the end it got 0.762, so the peeking isn't where the score came from.
-
-The score does move between runs. Two more runs with the test set hidden scored 0.762 again and 0.719, which puts the mean of the three at 0.748, still above CDE's 0.728.
+In the gist the agent could check its test score while it worked, and that makes it easy to overfit without noticing. We ran it both ways. Astra scored 0.758 with that feedback (right on the gist's number) and 0.762 with the test set hidden until the end, so peeking isn't what got it there. The score moves between runs, though. Two more hidden-test runs got 0.762 again and 0.719, for an average of 0.748 across all three, which is still above CDE's 0.728.
 
 ## Has Astra Memorized SciFact?
 
-SciFact has been public since 2020, so Astra has almost certainly read it. Asked with no tools which paper each test claim came from, it named the right one 37% of the time. We audited every program it wrote, and none had answers stored in it. A model that remembers a dataset can still guess which tricks will pay off on it, though.
+Astra has almost certainly read SciFact, which has been public since 2020. Asked with no tools which paper each test claim came from, it got 37% right from memory. We audited every program it wrote and didn't find any stored answers. Still, a model that remembers a dataset can guess which tricks will pay off on it.
 
-To rule that out, we built a new set from biomedical papers published in November and December 2026. Each query is a sentence that cites one earlier paper, and the answer is that paper's abstract, which is also how SciFact was built.
-
-On the new data, Astra's code beat BM25, the standard keyword baseline, by 0.06, the same margin it had on SciFact. Memory doesn't explain its score.
+To check, we built a new set from biomedical papers published in November and December 2026, using the same recipe as SciFact. A query is a sentence that cites one earlier paper, and its answer is that paper's abstract. Astra's code beat BM25 (the standard keyword baseline) by 0.06 there, the same margin as on SciFact. So memorization doesn't explain the score.
 
 ## Against Current Embedding Models
 
-The gist's CDE number is the unsupervised version from the CDE paper, which was trained without any labeled data. That's an easy baseline and not a model you'd pick today, so we ran three current embedding models through the same test sets.
+The gist's CDE number is for the unsupervised version in the CDE paper, trained without labeled data. That's an easy baseline, and you wouldn't pick that model today. We put three current embedding models through the same test sets.
 
 {{< chart id="coding-agent-retriever/ndcg" caption="Built from papers published after every model here was released." caption2="The benchmark from the gist." >}}
 
-On the new data, every one of them beats Astra's code by 0.05 to 0.07, and none of those gaps are noise. That includes text-embedding-3-large, which is nine months older than CDE. The gist's baseline was just a weak one.
+On the new data each of them is 0.05 to 0.07 ahead of Astra's code, and none of those gaps are noise. That includes text-embedding-3-large, released nine months before CDE. The gist simply compared against a weak baseline.
 
 ## Why the Code Gets as Far as It Does
 
-Plain keyword search got this far mostly because the comparison is lopsided: Astra's code learned from SciFact's labels, and the embedding models never saw them.
+A lot of it is the labels. Astra's code learned from SciFact's labels and the embedding models never saw them, so the comparison is lopsided.
 
-Look inside Astra's best program and you'll find BM25, a list of hand-written biomedical synonyms, and a small ranker trained on those labels. When we swapped the trained weights for equal ones, it fell from 0.762 to 0.733, about level with CDE. A standard learning-to-rank setup we built on the same labels reached only 0.702. The other 0.06 comes from the domain knowledge Astra wrote into its code.
+Inside Astra's best program there's BM25, a hand-written list of biomedical synonyms and a small ranker trained on those labels. When we replaced the trained weights with equal ones it fell to 0.733 from 0.762, which is about where CDE sits. A standard learning-to-rank setup that we built on the same labels only reached 0.702, so the other 0.06 is domain knowledge Astra wrote into the code.
 
 ## Other Coding Agents
 
-We gave two other coding agents the same setup. Claude Fable 5.2 came close to Astra on both datasets, while GLM-5.3 barely beat BM25.
+We tried two other coding agents with the same setup. Claude Fable 5.2 got close to Astra on both datasets. GLM-5.3 barely beat BM25.
 
 ## What We'd Do
 
-If you're picking a retriever today, start with a strong current embedding model. On the data none of these systems had seen, each of the three beat every program the agents wrote, without any tuning.
+For a retriever you're picking today, we'd start with a strong current embedding model. On data none of these systems had seen, all three beat every program the agents wrote, without any tuning.
 
-If you have several hundred labeled queries in a specialized domain, an agent-written keyword retriever is a cheap thing to try. It took Astra under an hour. Test it on queries the agent never saw, against the embedding model you'd otherwise use.
+If you have several hundred labeled queries in a specialized domain, an agent-written keyword retriever is cheap enough to try (Astra took under an hour). Just test it on queries the agent never saw, against the embedding model you'd otherwise use.
 
-When a leaderboard number looks too good, check whether the system saw the test set, how strong the baseline was, and whether it trained on labels the baseline never got. For the gist, the test set wasn't the problem. The weak baseline and the labels explain the rest.
+And when a leaderboard number looks too good, ask whether the system saw the test set, how strong its baseline was, and whether it trained on labels the baseline didn't get.
